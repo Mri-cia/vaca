@@ -1,0 +1,45 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ReadingStatus {
+  WANT_TO_READ
+  READING
+  FINISHED
+}
+
+model User {
+  id           String      @id @default(uuid())
+  email        String      @unique
+  passwordHash String      @map("password_hash")
+  createdAt    DateTime    @default(now()) @map("created_at")
+  updatedAt    DateTime    @updatedAt @map("updated_at")
+  bookEntries  BookEntry[]
+
+  @@map("users")
+}
+
+model BookEntry {
+  id            String        @id @default(uuid())
+  userId        String        @map("user_id")
+  googleBookId  String        @map("google_book_id")
+  title         String
+  authors       String[]
+  thumbnailUrl  String?       @map("thumbnail_url")
+  publishedYear String?       @map("published_year")
+  status        ReadingStatus @default(WANT_TO_READ)
+  review        String?
+  createdAt     DateTime      @default(now()) @map("created_at")
+  updatedAt     DateTime      @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, googleBookId])
+  @@index([userId, status])
+  @@map("book_entries")
+}
