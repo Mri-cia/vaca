@@ -12,6 +12,7 @@ import {
   type BookItem,
   type ReadingStatus,
 } from '../lib/api';
+import { splitDescriptionParagraphs } from '../lib/utils';
 
 const STATUS_META: Record<
   ReadingStatus,
@@ -39,16 +40,6 @@ const STATUS_OPTIONS: ReadonlyArray<ReadingStatus> = [
   'READING',
   'FINISHED',
 ];
-
-function splitDescriptionParagraphs(description: string | null): string[] {
-  if (!description) {
-    return [];
-  }
-  return description
-    .split(/\n{2,}|\r\n\r\n/)
-    .map((paragraph) => paragraph.trim())
-    .filter((paragraph) => paragraph.length > 0);
-}
 
 export function BookDetailPage() {
   const { volumeId } = useParams<{ volumeId: string }>();

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { ApiError } from '../lib/api';
+import { validateRegisterInput } from '../lib/utils';
 
 export function RegisterPage() {
   const { isAuthenticated, register } = useAuth();
@@ -20,16 +21,13 @@ export function RegisterPage() {
     event.preventDefault();
     setError(null);
 
-    const trimmedEmail = email.trim();
-    if (!trimmedEmail) {
-      setError('Please enter a valid email address.');
+    const validation = validateRegisterInput(email, password);
+    if (!validation.valid) {
+      setError(validation.error);
       return;
     }
 
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters long.');
-      return;
-    }
+    const trimmedEmail = validation.email;
 
     setIsSubmitting(true);
     try {

@@ -9,8 +9,7 @@ import {
   type BookEntry,
   type ReadingStatus,
 } from '../lib/api';
-
-type ShelfFilter = 'ALL' | ReadingStatus;
+import { filterShelfEntries, type ShelfFilter } from '../lib/utils';
 
 const STATUS_META: Record<
   ReadingStatus,
@@ -117,12 +116,10 @@ export function ShelfPage() {
     return result;
   }, [entries]);
 
-  const filteredEntries = useMemo(() => {
-    if (activeFilter === 'ALL') {
-      return entries;
-    }
-    return entries.filter((entry) => entry.status === activeFilter);
-  }, [entries, activeFilter]);
+  const filteredEntries = useMemo(
+    () => filterShelfEntries(entries, activeFilter),
+    [entries, activeFilter],
+  );
 
   const startEditing = (entry: BookEntry) => {
     setActionError(null);
