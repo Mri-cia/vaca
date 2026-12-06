@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { BookCoverVisual } from '../components/BookCoverCard';
 import {
@@ -58,6 +58,11 @@ export function BookDetailPage() {
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [shelfError, setShelfError] = useState<string | null>(null);
   const [shelfNotice, setShelfNotice] = useState<string | null>(null);
+
+  const descriptionParagraphs = useMemo(
+    () => splitDescriptionParagraphs(book?.description),
+    [book?.description],
+  );
 
   useEffect(() => {
     if (!volumeId) {
@@ -129,89 +134,95 @@ export function BookDetailPage() {
     };
   }, [volumeId, reloadNonce]);
 
-  const handleCreateEntry = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!book) {
-      return;
-    }
+  const handleCreateEntry = useCallback(
+    async (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      if (!book) {
+        return;
+      }
 
-    setIsSavingShelf(true);
-    setShelfError(null);
-    setShelfNotice(null);
+      setIsSavingShelf(true);
+      setShelfError(null);
+      setShelfNotice(null);
 
-    try {
-      const created = await createShelfEntryApi({
-        googleBookId: book.id,
-        title: book.title,
-        authors: book.authors,
-        thumbnailUrl: book.thumbnailUrl,
-        publishedYear: book.publishedYear,
-        status: statusInput,
-        review: reviewInput,
-      });
-      setShelfEntry(created);
-      setStatusInput(created.status);
-      setReviewInput(created.review ?? '');
-      setShelfNotice('Added to your bookshelf.');
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
-        try {
-          const response = await getShelfApi();
-          const existing =
-            response.items.find((entry) => entry.googleBookId === book.id) ?? null;
-          if (existing) {
-            setShelfEntry(existing);
-            setStatusInput(existing.status);
-            setReviewInput(existing.review ?? '');
-            setShelfNotice('This book was already on your shelf. Loaded your saved entry.');
-            return;
+      try {
+        const created = await createShelfEntryApi({
+          googleBookId: book.id,
+          title: book.title,
+          authors: book.authors,
+          thumbnailUrl: book.thumbnailUrl,
+          publishedYear: book.publishedYear,
+          status: statusInput,
+          review: reviewInput,
+        });
+        setShelfEntry(created);
+        setStatusInput(created.status);
+        setReviewInput(created.review ?? '');
+        setShelfNotice('Added to your bookshelf.');
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 409) {
+          try {
+            const response = await getShelfApi();
+            const existing =
+              response.items.find((entry) => entry.googleBookId === book.id) ?? null;
+            if (existing) {
+              setShelfEntry(existing);
+              setStatusInput(existing.status);
+              setReviewInput(existing.review ?? '');
+              setShelfNotice('This book was already on your shelf. Loaded your saved entry.');
+              return;
+            }
+          } catch {
+            // Fall through to showing conflict message
           }
-        } catch {
-          // Fall through to showing conflict message
+          setShelfError('This book is already in your shelf.');
+        } else if (err instanceof ApiError) {
+          setShelfError(err.message);
+        } else {
+          setShelfError('Could not save this book to your shelf.');
         }
-        setShelfError('This book is already in your shelf.');
-      } else if (err instanceof ApiError) {
-        setShelfError(err.message);
-      } else {
-        setShelfError('Could not save this book to your shelf.');
+      } finally {
+        setIsSavingShelf(false);
       }
-    } finally {
-      setIsSavingShelf(false);
-    }
-  };
+    },
+    [book, statusInput, reviewInput],
+  );
 
-  const handleUpdateEntry = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!shelfEntry) {
-      return;
-    }
-
-    setIsSavingShelf(true);
-    setShelfError(null);
-    setShelfNotice(null);
-
-    const trimmedReview = reviewInput.trim();
-    try {
-      const updated = await updateShelfEntryApi(shelfEntry.id, {
-        status: statusInput,
-        review: trimmedReview.length > 0 ? trimmedReview : null,
-      });
-      setShelfEntry(updated);
-      setStatusInput(updated.status);
-      setReviewInput(updated.review ?? '');
-      setShelfNotice('Reading log updated.');
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setShelfError(err.message);
-      } else {
-        setShelfError('Could not update your reading log.');
+  const handleUpdateEntry = useCallback(
+    async (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      if (!shelfEntry) {
+        return;
       }
-    } finally {
-      setIsSavingShelf(false);
-    }
-  };
 
-  const handleDeleteEntry = async () => {
+      setIsSavingShelf(true);
+      setShelfError(null);
+      setShelfNotice(null);
+
+      const trimmedReview = reviewInput.trim();
+      try {
+        const updated = await updateShelfEntryApi(shelfEntry.id, {
+          status: statusInput,
+          review: trimmedReview.length > 0 ? trimmedReview : null,
+        });
+        setShelfEntry(updated);
+        setStatusInput(updated.status);
+        setReviewInput(updated.review ?? '');
+        setShelfNotice('Reading log updated.');
+      } catch (err) {
+        if (err instanceof ApiError) {
+          setShelfError(err.message);
+        } else {
+          setShelfError('Could not update your reading log.');
+        }
+      } finally {
+        setIsSavingShelf(false);
+      }
+    },
+    [shelfEntry, statusInput, reviewInput],
+  );
+
+  const handleDeleteEntry = useCallback(async () => {
     if (!shelfEntry) {
       return;
     }
@@ -236,7 +247,7 @@ export function BookDetailPage() {
     } finally {
       setIsDeletingShelf(false);
     }
-  };
+  }, [shelfEntry]);
 
   return (
     <section className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6">
@@ -306,6 +317,7 @@ export function BookDetailPage() {
                 publishedYear={book.publishedYear}
                 thumbnailUrl={book.thumbnailUrl}
                 size="detail"
+                priority
               />
             </div>
 
@@ -376,9 +388,9 @@ export function BookDetailPage() {
                 Synopsis
               </h2>
               <div className="mt-4 space-y-3.5 text-sm leading-relaxed text-vaca-text">
-                {splitDescriptionParagraphs(book.description).length > 0 ? (
-                  splitDescriptionParagraphs(book.description).map((paragraph, index) => (
-                    <p key={index}>{paragraph}</p>
+                {descriptionParagraphs.length > 0 ? (
+                  descriptionParagraphs.map((paragraph, index) => (
+                    <p key={`${book.id}-p-${index}`}>{paragraph}</p>
                   ))
                 ) : (
                   <p className="italic text-vaca-subtle">

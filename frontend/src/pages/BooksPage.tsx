@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BookCoverCard } from '../components/BookCoverCard';
 import {
@@ -102,57 +102,68 @@ export function BooksPage() {
     };
   }, [q, subject, orderBy, startIndex, reloadNonce]);
 
-  const updateParams = (updates: {
-    q?: string;
-    subject?: string;
-    orderBy?: BookOrderBy;
-    startIndex?: number;
-  }) => {
-    const next = new URLSearchParams();
-    const nextQ = updates.q !== undefined ? updates.q.trim() : q.trim();
-    const nextSubject = updates.subject !== undefined ? updates.subject : subject;
-    const nextOrder = updates.orderBy !== undefined ? updates.orderBy : orderBy;
-    const nextStart = updates.startIndex !== undefined ? updates.startIndex : 0;
+  const updateParams = useCallback(
+    (updates: {
+      q?: string;
+      subject?: string;
+      orderBy?: BookOrderBy;
+      startIndex?: number;
+    }) => {
+      const next = new URLSearchParams();
+      const nextQ = updates.q !== undefined ? updates.q.trim() : q.trim();
+      const nextSubject = updates.subject !== undefined ? updates.subject : subject;
+      const nextOrder = updates.orderBy !== undefined ? updates.orderBy : orderBy;
+      const nextStart = updates.startIndex !== undefined ? updates.startIndex : 0;
 
-    if (nextQ) {
-      next.set('q', nextQ);
-    }
-    if (nextSubject) {
-      next.set('subject', nextSubject);
-    }
-    if (nextOrder !== 'relevance') {
-      next.set('orderBy', nextOrder);
-    }
-    if (nextStart > 0) {
-      next.set('startIndex', String(nextStart));
-    }
+      if (nextQ) {
+        next.set('q', nextQ);
+      }
+      if (nextSubject) {
+        next.set('subject', nextSubject);
+      }
+      if (nextOrder !== 'relevance') {
+        next.set('orderBy', nextOrder);
+      }
+      if (nextStart > 0) {
+        next.set('startIndex', String(nextStart));
+      }
 
-    setSearchParams(next);
-  };
+      setSearchParams(next);
+    },
+    [q, subject, orderBy, setSearchParams],
+  );
 
-  const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    updateParams({ q: searchInput, startIndex: 0 });
-  };
+  const handleSearchSubmit = useCallback(
+    (event: FormEvent<HTMLFormElement>) => {
+      event.preventDefault();
+      updateParams({ q: searchInput, startIndex: 0 });
+    },
+    [searchInput, updateParams],
+  );
 
-  const handleClearSearch = () => {
+  const handleClearSearch = useCallback(() => {
     setSearchInput('');
     updateParams({ q: '', startIndex: 0 });
-  };
+  }, [updateParams]);
 
-  const handleResetFilters = () => {
+  const handleResetFilters = useCallback(() => {
     setSearchInput('');
     setSearchParams(new URLSearchParams());
-  };
+  }, [setSearchParams]);
 
-  const handlePageChange = (nextStartIndex: number) => {
-    updateParams({ startIndex: Math.max(0, nextStartIndex) });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  const handlePageChange = useCallback(
+    (nextStartIndex: number) => {
+      updateParams({ startIndex: Math.max(0, nextStartIndex) });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+    [updateParams],
+  );
 
   const currentPage = Math.floor(startIndex / MAX_RESULTS) + 1;
-  const activeSubjectLabel =
-    SUBJECT_OPTIONS.find((option) => option.value === subject)?.label ?? 'All Subjects';
+  const activeSubjectLabel = useMemo(
+    () => SUBJECT_OPTIONS.find((option) => option.value === subject)?.label ?? 'All Subjects',
+    [subject],
+  );
 
   return (
     <section className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6">
@@ -299,8 +310,8 @@ export function BooksPage() {
       ) : (
         <>
           <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-            {items.map((book) => (
-              <BookCoverCard key={book.id} book={book} />
+            {items.map((book, index) => (
+              <BookCoverCard key={book.id} book={book} priority={index < 6} />
             ))}
           </div>
 

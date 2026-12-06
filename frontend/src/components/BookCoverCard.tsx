@@ -1,9 +1,30 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { BookItem } from '../lib/api';
 
 export function isSafeHttpsUrl(url: string | null | undefined): url is string {
   return typeof url === 'string' && /^https:\/\//i.test(url.trim());
+}
+
+function getOptimizedCoverUrl(url: string, size: 'grid' | 'detail'): string {
+  const trimmed = url.trim();
+  if (size !== 'grid') {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (
+      parsed.hostname === 'books.google.com' &&
+      parsed.pathname === '/books/content' &&
+      parsed.searchParams.has('edge')
+    ) {
+      parsed.searchParams.delete('edge');
+      return parsed.toString();
+    }
+  } catch {
+    return trimmed;
+  }
+  return trimmed;
 }
 
 interface BookCoverVisualProps {
@@ -12,30 +33,43 @@ interface BookCoverVisualProps {
   publishedYear: string | null;
   thumbnailUrl: string | null;
   size?: 'grid' | 'detail';
+  priority?: boolean;
 }
 
-export function BookCoverVisual({
+export const BookCoverVisual = memo(function BookCoverVisual({
   title,
   authors,
   publishedYear,
   thumbnailUrl,
   size = 'grid',
+  priority,
 }: BookCoverVisualProps) {
   const [imageFailed, setImageFailed] = useState(false);
 
+  const resolvedSrc = isSafeHttpsUrl(thumbnailUrl)
+    ? getOptimizedCoverUrl(thumbnailUrl, size)
+    : null;
+
   useEffect(() => {
     setImageFailed(false);
-  }, [thumbnailUrl]);
+  }, [resolvedSrc]);
 
-  const hasValidCover = isSafeHttpsUrl(thumbnailUrl) && !imageFailed;
+  const hasValidCover = resolvedSrc !== null && !imageFailed;
   const primaryAuthor = authors.length > 0 ? authors[0] : 'Unknown Author';
+  const isPriority = priority ?? size === 'detail';
+  const dimensions =
+    size === 'detail' ? { width: 260, height: 390 } : { width: 180, height: 270 };
 
   if (hasValidCover) {
     return (
       <img
-        src={thumbnailUrl}
+        src={resolvedSrc}
         alt={`Cover of ${title}`}
-        loading={size === 'grid' ? 'lazy' : 'eager'}
+        width={dimensions.width}
+        height={dimensions.height}
+        loading={isPriority ? 'eager' : 'lazy'}
+        decoding="async"
+        fetchPriority={isPriority ? 'high' : 'low'}
         onError={() => setImageFailed(true)}
         className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
       />
@@ -71,13 +105,17 @@ export function BookCoverVisual({
       </div>
     </div>
   );
-}
+});
 
 interface BookCoverCardProps {
   book: BookItem;
+  priority?: boolean;
 }
 
-export function BookCoverCard({ book }: BookCoverCardProps) {
+export const BookCoverCard = memo(function BookCoverCard({
+  book,
+  priority = false,
+}: BookCoverCardProps) {
   const authorSummary = book.authors.length > 0 ? book.authors[0] : 'Unknown Author';
 
   return (
@@ -92,6 +130,7 @@ export function BookCoverCard({ book }: BookCoverCardProps) {
         publishedYear={book.publishedYear}
         thumbnailUrl={book.thumbnailUrl}
         size="grid"
+        priority={priority}
       />
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#14181C]/95 via-[#14181C]/80 to-transparent px-2.5 pt-8 pb-2.5 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100">
@@ -107,4 +146,4 @@ export function BookCoverCard({ book }: BookCoverCardProps) {
       </div>
     </Link>
   );
-}
+});

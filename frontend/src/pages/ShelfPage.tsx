@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { memo, useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { BookCoverVisual } from '../components/BookCoverCard';
 import {
@@ -57,6 +57,233 @@ function formatUpdatedDate(isoValue: string): string {
   });
 }
 
+interface ShelfEntryItemProps {
+  entry: BookEntry;
+  isEditing: boolean;
+  isConfirmingDelete: boolean;
+  isSaving: boolean;
+  isDeleting: boolean;
+  onStartEdit: (entryId: string) => void;
+  onCancelEdit: () => void;
+  onSaveEdit: (entryId: string, status: ReadingStatus, review: string) => Promise<void>;
+  onRequestDelete: (entryId: string) => void;
+  onCancelDelete: () => void;
+  onConfirmDelete: (entryId: string) => Promise<void>;
+}
+
+const ShelfEntryItem = memo(function ShelfEntryItem({
+  entry,
+  isEditing,
+  isConfirmingDelete,
+  isSaving,
+  isDeleting,
+  onStartEdit,
+  onCancelEdit,
+  onSaveEdit,
+  onRequestDelete,
+  onCancelDelete,
+  onConfirmDelete,
+}: ShelfEntryItemProps) {
+  const [draftStatus, setDraftStatus] = useState<ReadingStatus>(entry.status);
+  const [draftReview, setDraftReview] = useState(entry.review ?? '');
+
+  useEffect(() => {
+    if (isEditing) {
+      setDraftStatus(entry.status);
+      setDraftReview(entry.review ?? '');
+    }
+  }, [isEditing, entry.status, entry.review]);
+
+  const formattedUpdatedDate = useMemo(
+    () => formatUpdatedDate(entry.updatedAt),
+    [entry.updatedAt],
+  );
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    void onSaveEdit(entry.id, draftStatus, draftReview);
+  };
+
+  return (
+    <li className="rounded-md border border-vaca-elevated bg-vaca-surface p-4 sm:p-5">
+      <div className="flex flex-col gap-5 sm:flex-row">
+        <Link
+          to={`/books/${encodeURIComponent(entry.googleBookId)}`}
+          className="group block w-24 shrink-0 self-start overflow-hidden rounded-[4px] bg-vaca-bg ring-1 ring-inset ring-white/12 transition-shadow hover:shadow-[0_0_0_2px_#00E054] sm:w-28"
+          aria-label={`View details for ${entry.title}`}
+        >
+          <div className="aspect-[2/3]">
+            <BookCoverVisual
+              title={entry.title}
+              authors={entry.authors}
+              publishedYear={entry.publishedYear}
+              thumbnailUrl={entry.thumbnailUrl}
+              size="grid"
+            />
+          </div>
+        </Link>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <Link
+                to={`/books/${encodeURIComponent(entry.googleBookId)}`}
+                className="font-serif text-xl leading-snug font-semibold text-vaca-white transition-colors hover:text-vaca-green sm:text-2xl"
+              >
+                {entry.title}
+              </Link>
+              <p className="mt-1 text-xs text-vaca-muted">
+                {entry.authors.length > 0 ? entry.authors.join(', ') : 'Unknown Author'}
+                {entry.publishedYear ? ` · ${entry.publishedYear}` : ''}
+              </p>
+            </div>
+
+            <div className="flex shrink-0 flex-col items-end gap-1.5">
+              <span
+                className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.1em] uppercase ${
+                  STATUS_META[entry.status].badgeClass
+                }`}
+              >
+                {STATUS_META[entry.status].label}
+              </span>
+              <span className="text-[11px] text-vaca-subtle">
+                Updated {formattedUpdatedDate}
+              </span>
+            </div>
+          </div>
+
+          {isEditing ? (
+            <form
+              onSubmit={handleSubmit}
+              className="mt-4 space-y-3 border-t border-vaca-elevated pt-4"
+            >
+              <div
+                role="group"
+                aria-label="Edit reading status"
+                className="grid grid-cols-1 gap-2 sm:grid-cols-3"
+              >
+                {STATUS_OPTIONS.map((option) => {
+                  const isSelected = draftStatus === option;
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      onClick={() => setDraftStatus(option)}
+                      aria-pressed={isSelected}
+                      className={`cursor-pointer rounded border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                        isSelected
+                          ? STATUS_META[option].activeButtonClass
+                          : 'border-vaca-elevated bg-vaca-bg/60 text-vaca-muted hover:border-vaca-border hover:text-vaca-white'
+                      }`}
+                    >
+                      {STATUS_META[option].label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between">
+                  <label
+                    htmlFor={`edit-review-${entry.id}`}
+                    className="text-[11px] font-semibold tracking-[0.1em] text-vaca-muted uppercase"
+                  >
+                    Review / Notes
+                  </label>
+                  <span className="text-[11px] text-vaca-subtle">
+                    {draftReview.length} / 2000
+                  </span>
+                </div>
+                <textarea
+                  id={`edit-review-${entry.id}`}
+                  rows={3}
+                  maxLength={2000}
+                  value={draftReview}
+                  onChange={(event) => setDraftReview(event.target.value)}
+                  placeholder="Add or clear your review notes..."
+                  className="mt-1.5 w-full rounded border border-vaca-border bg-vaca-elevated px-3 py-2 text-sm text-vaca-white placeholder:text-vaca-subtle focus:border-vaca-green focus:outline-none"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  className="cursor-pointer rounded bg-vaca-green-cta px-3.5 py-1.5 text-[11px] font-bold tracking-[0.1em] text-vaca-white uppercase transition-colors hover:bg-vaca-green hover:text-vaca-bg disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isSaving ? 'Saving...' : 'Save Changes'}
+                </button>
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={onCancelEdit}
+                  className="cursor-pointer rounded border border-vaca-border px-3.5 py-1.5 text-[11px] font-semibold tracking-[0.1em] text-vaca-muted uppercase transition-colors hover:border-vaca-white hover:text-vaca-white"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          ) : (
+            <>
+              <div className="mt-4 border-t border-vaca-elevated pt-3">
+                {entry.review ? (
+                  <p className="whitespace-pre-line text-sm leading-relaxed text-vaca-text">
+                    {entry.review}
+                  </p>
+                ) : (
+                  <p className="text-xs italic text-vaca-subtle">
+                    No review notes added yet.
+                  </p>
+                )}
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => onStartEdit(entry.id)}
+                  className="cursor-pointer rounded border border-vaca-border px-3 py-1.5 text-[11px] font-semibold tracking-[0.1em] text-vaca-text uppercase transition-colors hover:border-vaca-white hover:text-vaca-white"
+                >
+                  Edit
+                </button>
+
+                {isConfirmingDelete ? (
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-vaca-muted">Delete entry?</span>
+                    <button
+                      type="button"
+                      disabled={isDeleting}
+                      onClick={() => void onConfirmDelete(entry.id)}
+                      className="cursor-pointer rounded bg-vaca-red px-3 py-1.5 text-[11px] font-bold tracking-[0.1em] text-vaca-white uppercase transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {isDeleting ? 'Deleting...' : 'Confirm Delete'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isDeleting}
+                      onClick={onCancelDelete}
+                      className="cursor-pointer rounded border border-vaca-border px-3 py-1.5 text-[11px] font-semibold tracking-[0.1em] text-vaca-muted uppercase transition-colors hover:border-vaca-white hover:text-vaca-white"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onRequestDelete(entry.id)}
+                    className="cursor-pointer rounded border border-vaca-red/50 px-3 py-1.5 text-[11px] font-semibold tracking-[0.1em] text-vaca-red uppercase transition-colors hover:bg-vaca-red hover:text-vaca-white"
+                  >
+                    Delete
+                  </button>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </li>
+  );
+});
+
 export function ShelfPage() {
   const [entries, setEntries] = useState<BookEntry[]>([]);
   const [activeFilter, setActiveFilter] = useState<ShelfFilter>('ALL');
@@ -65,8 +292,6 @@ export function ShelfPage() {
   const [reloadNonce, setReloadNonce] = useState(0);
 
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [editStatus, setEditStatus] = useState<ReadingStatus>('WANT_TO_READ');
-  const [editReview, setEditReview] = useState('');
   const [isSavingId, setIsSavingId] = useState<string | null>(null);
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -121,46 +346,54 @@ export function ShelfPage() {
     [entries, activeFilter],
   );
 
-  const startEditing = (entry: BookEntry) => {
+  const startEditing = useCallback((entryId: string) => {
     setActionError(null);
     setConfirmDeleteId(null);
-    setEditingId(entry.id);
-    setEditStatus(entry.status);
-    setEditReview(entry.review ?? '');
-  };
+    setEditingId(entryId);
+  }, []);
 
-  const cancelEditing = () => {
+  const cancelEditing = useCallback(() => {
     setEditingId(null);
     setActionError(null);
-  };
+  }, []);
 
-  const handleSaveEdit = async (event: FormEvent<HTMLFormElement>, entryId: string) => {
-    event.preventDefault();
-    setIsSavingId(entryId);
-    setActionError(null);
+  const requestDelete = useCallback((entryId: string) => {
+    setConfirmDeleteId(entryId);
+  }, []);
 
-    const trimmedReview = editReview.trim();
-    try {
-      const updated = await updateShelfEntryApi(entryId, {
-        status: editStatus,
-        review: trimmedReview.length > 0 ? trimmedReview : null,
-      });
-      setEntries((prev) =>
-        prev.map((item) => (item.id === entryId ? updated : item)),
-      );
-      setEditingId(null);
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setActionError(err.message);
-      } else {
-        setActionError('Could not save changes to this bookshelf entry.');
+  const cancelDelete = useCallback(() => {
+    setConfirmDeleteId(null);
+  }, []);
+
+  const handleSaveEdit = useCallback(
+    async (entryId: string, nextStatus: ReadingStatus, nextReview: string) => {
+      setIsSavingId(entryId);
+      setActionError(null);
+
+      const trimmedReview = nextReview.trim();
+      try {
+        const updated = await updateShelfEntryApi(entryId, {
+          status: nextStatus,
+          review: trimmedReview.length > 0 ? trimmedReview : null,
+        });
+        setEntries((prev) =>
+          prev.map((item) => (item.id === entryId ? updated : item)),
+        );
+        setEditingId(null);
+      } catch (err) {
+        if (err instanceof ApiError) {
+          setActionError(err.message);
+        } else {
+          setActionError('Could not save changes to this bookshelf entry.');
+        }
+      } finally {
+        setIsSavingId(null);
       }
-    } finally {
-      setIsSavingId(null);
-    }
-  };
+    },
+    [],
+  );
 
-  const handleDelete = async (entryId: string) => {
+  const handleDelete = useCallback(async (entryId: string) => {
     setIsDeletingId(entryId);
     setActionError(null);
 
@@ -168,9 +401,7 @@ export function ShelfPage() {
       await deleteShelfEntryApi(entryId);
       setEntries((prev) => prev.filter((item) => item.id !== entryId));
       setConfirmDeleteId(null);
-      if (editingId === entryId) {
-        setEditingId(null);
-      }
+      setEditingId((prev) => (prev === entryId ? null : prev));
     } catch (err) {
       if (err instanceof ApiError) {
         setActionError(err.message);
@@ -180,7 +411,7 @@ export function ShelfPage() {
     } finally {
       setIsDeletingId(null);
     }
-  };
+  }, []);
 
   return (
     <section className="mx-auto max-w-[1100px] px-4 py-8 sm:px-6">
@@ -300,196 +531,22 @@ export function ShelfPage() {
         </div>
       ) : (
         <ul className="mt-8 space-y-4">
-          {filteredEntries.map((entry) => {
-            const isEditing = editingId === entry.id;
-            const isConfirmingDelete = confirmDeleteId === entry.id;
-            const isSaving = isSavingId === entry.id;
-            const isDeleting = isDeletingId === entry.id;
-
-            return (
-              <li
-                key={entry.id}
-                className="rounded-md border border-vaca-elevated bg-vaca-surface p-4 sm:p-5"
-              >
-                <div className="flex flex-col gap-5 sm:flex-row">
-                  <Link
-                    to={`/books/${encodeURIComponent(entry.googleBookId)}`}
-                    className="group block w-24 shrink-0 self-start overflow-hidden rounded-[4px] bg-vaca-bg ring-1 ring-inset ring-white/12 transition-shadow hover:shadow-[0_0_0_2px_#00E054] sm:w-28"
-                    aria-label={`View details for ${entry.title}`}
-                  >
-                    <div className="aspect-[2/3]">
-                      <BookCoverVisual
-                        title={entry.title}
-                        authors={entry.authors}
-                        publishedYear={entry.publishedYear}
-                        thumbnailUrl={entry.thumbnailUrl}
-                        size="grid"
-                      />
-                    </div>
-                  </Link>
-
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <Link
-                          to={`/books/${encodeURIComponent(entry.googleBookId)}`}
-                          className="font-serif text-xl leading-snug font-semibold text-vaca-white transition-colors hover:text-vaca-green sm:text-2xl"
-                        >
-                          {entry.title}
-                        </Link>
-                        <p className="mt-1 text-xs text-vaca-muted">
-                          {entry.authors.length > 0
-                            ? entry.authors.join(', ')
-                            : 'Unknown Author'}
-                          {entry.publishedYear ? ` · ${entry.publishedYear}` : ''}
-                        </p>
-                      </div>
-
-                      <div className="flex shrink-0 flex-col items-end gap-1.5">
-                        <span
-                          className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold tracking-[0.1em] uppercase ${
-                            STATUS_META[entry.status].badgeClass
-                          }`}
-                        >
-                          {STATUS_META[entry.status].label}
-                        </span>
-                        <span className="text-[11px] text-vaca-subtle">
-                          Updated {formatUpdatedDate(entry.updatedAt)}
-                        </span>
-                      </div>
-                    </div>
-
-                    {isEditing ? (
-                      <form
-                        onSubmit={(event) => void handleSaveEdit(event, entry.id)}
-                        className="mt-4 space-y-3 border-t border-vaca-elevated pt-4"
-                      >
-                        <div
-                          role="group"
-                          aria-label="Edit reading status"
-                          className="grid grid-cols-1 gap-2 sm:grid-cols-3"
-                        >
-                          {STATUS_OPTIONS.map((option) => {
-                            const isSelected = editStatus === option;
-                            return (
-                              <button
-                                key={option}
-                                type="button"
-                                onClick={() => setEditStatus(option)}
-                                aria-pressed={isSelected}
-                                className={`cursor-pointer rounded border px-3 py-1.5 text-xs font-semibold transition-colors ${
-                                  isSelected
-                                    ? STATUS_META[option].activeButtonClass
-                                    : 'border-vaca-elevated bg-vaca-bg/60 text-vaca-muted hover:border-vaca-border hover:text-vaca-white'
-                                }`}
-                              >
-                                {STATUS_META[option].label}
-                              </button>
-                            );
-                          })}
-                        </div>
-
-                        <div>
-                          <div className="flex items-center justify-between">
-                            <label
-                              htmlFor={`edit-review-${entry.id}`}
-                              className="text-[11px] font-semibold tracking-[0.1em] text-vaca-muted uppercase"
-                            >
-                              Review / Notes
-                            </label>
-                            <span className="text-[11px] text-vaca-subtle">
-                              {editReview.length} / 2000
-                            </span>
-                          </div>
-                          <textarea
-                            id={`edit-review-${entry.id}`}
-                            rows={3}
-                            maxLength={2000}
-                            value={editReview}
-                            onChange={(event) => setEditReview(event.target.value)}
-                            placeholder="Add or clear your review notes..."
-                            className="mt-1.5 w-full rounded border border-vaca-border bg-vaca-elevated px-3 py-2 text-sm text-vaca-white placeholder:text-vaca-subtle focus:border-vaca-green focus:outline-none"
-                          />
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <button
-                            type="submit"
-                            disabled={isSaving}
-                            className="cursor-pointer rounded bg-vaca-green-cta px-3.5 py-1.5 text-[11px] font-bold tracking-[0.1em] text-vaca-white uppercase transition-colors hover:bg-vaca-green hover:text-vaca-bg disabled:cursor-not-allowed disabled:opacity-60"
-                          >
-                            {isSaving ? 'Saving...' : 'Save Changes'}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={isSaving}
-                            onClick={cancelEditing}
-                            className="cursor-pointer rounded border border-vaca-border px-3.5 py-1.5 text-[11px] font-semibold tracking-[0.1em] text-vaca-muted uppercase transition-colors hover:border-vaca-white hover:text-vaca-white"
-                          >
-                            Cancel
-                          </button>
-                        </div>
-                      </form>
-                    ) : (
-                      <>
-                        <div className="mt-4 border-t border-vaca-elevated pt-3">
-                          {entry.review ? (
-                            <p className="whitespace-pre-line text-sm leading-relaxed text-vaca-text">
-                              {entry.review}
-                            </p>
-                          ) : (
-                            <p className="text-xs italic text-vaca-subtle">
-                              No review notes added yet.
-                            </p>
-                          )}
-                        </div>
-
-                        <div className="mt-4 flex flex-wrap items-center gap-2.5">
-                          <button
-                            type="button"
-                            onClick={() => startEditing(entry)}
-                            className="cursor-pointer rounded border border-vaca-border px-3 py-1.5 text-[11px] font-semibold tracking-[0.1em] text-vaca-text uppercase transition-colors hover:border-vaca-white hover:text-vaca-white"
-                          >
-                            Edit
-                          </button>
-
-                          {isConfirmingDelete ? (
-                            <div className="flex items-center gap-2">
-                              <span className="text-xs text-vaca-muted">Delete entry?</span>
-                              <button
-                                type="button"
-                                disabled={isDeleting}
-                                onClick={() => void handleDelete(entry.id)}
-                                className="cursor-pointer rounded bg-vaca-red px-3 py-1.5 text-[11px] font-bold tracking-[0.1em] text-vaca-white uppercase transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
-                              >
-                                {isDeleting ? 'Deleting...' : 'Confirm Delete'}
-                              </button>
-                              <button
-                                type="button"
-                                disabled={isDeleting}
-                                onClick={() => setConfirmDeleteId(null)}
-                                className="cursor-pointer rounded border border-vaca-border px-3 py-1.5 text-[11px] font-semibold tracking-[0.1em] text-vaca-muted uppercase transition-colors hover:border-vaca-white hover:text-vaca-white"
-                              >
-                                Cancel
-                              </button>
-                            </div>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteId(entry.id)}
-                              className="cursor-pointer rounded border border-vaca-red/50 px-3 py-1.5 text-[11px] font-semibold tracking-[0.1em] text-vaca-red uppercase transition-colors hover:bg-vaca-red hover:text-vaca-white"
-                            >
-                              Delete
-                            </button>
-                          )}
-                        </div>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </li>
-            );
-          })}
+          {filteredEntries.map((entry) => (
+            <ShelfEntryItem
+              key={entry.id}
+              entry={entry}
+              isEditing={editingId === entry.id}
+              isConfirmingDelete={confirmDeleteId === entry.id}
+              isSaving={isSavingId === entry.id}
+              isDeleting={isDeletingId === entry.id}
+              onStartEdit={startEditing}
+              onCancelEdit={cancelEditing}
+              onSaveEdit={handleSaveEdit}
+              onRequestDelete={requestDelete}
+              onCancelDelete={cancelDelete}
+              onConfirmDelete={handleDelete}
+            />
+          ))}
         </ul>
       )}
     </section>
