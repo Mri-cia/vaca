@@ -48,6 +48,7 @@ interface FeedbackState {
   tone: 'success' | 'error';
   label: string;
   message: string;
+  code?: string;
 }
 
 function summarizeSynopsis(description: string | null | undefined, maxWords = 20): string {
@@ -75,20 +76,41 @@ function classifyErrorFeedback(
 ): FeedbackState {
   if (err instanceof ApiError) {
     const source: ApiErrorSource | undefined = err.source;
+    const code = err.code;
+
+    if (err.status === 0 || code === 'API_UNREACHABLE') {
+      return {
+        tone: 'error',
+        label: 'Connection',
+        message: err.message,
+        code: code ?? 'API_UNREACHABLE',
+      };
+    }
 
     if (source === 'ai') {
       return {
         tone: 'error',
-        label: 'AI API Error',
+        label: 'AI Service',
         message: err.message,
+        code: code ?? 'AI_SERVICE_ERROR',
       };
     }
 
     if (source === 'database') {
       return {
         tone: 'error',
-        label: 'Database Error',
+        label: 'Shelf Data',
         message: err.message,
+        code: code ?? 'SHELF_READ_ERROR',
+      };
+    }
+
+    if (code === 'CATALOG_NO_MATCH' || code === 'CATALOG_UPSTREAM_ERROR') {
+      return {
+        tone: 'error',
+        label: 'Catalog Match',
+        message: err.message,
+        code,
       };
     }
 
@@ -96,33 +118,37 @@ function classifyErrorFeedback(
       if (err.status === 409) {
         return {
           tone: 'error',
-          label: 'Database Conflict',
+          label: 'Already Saved',
           message: err.message,
+          code: code ?? 'SHELF_DUPLICATE',
         };
       }
       if (err.status >= 500) {
         return {
           tone: 'error',
-          label: 'Database Error',
-          message: err.message,
+          label: 'Shelf Data',
+          message: 'Could not save this book to your shelf right now. Please try again.',
+          code: code ?? 'SHELF_SAVE_ERROR',
         };
       }
     }
 
     return {
       tone: 'error',
-      label: 'Backend Error',
+      label: 'Request Failed',
       message: err.message,
+      code: code ?? `HTTP_${err.status}`,
     };
   }
 
   return {
     tone: 'error',
-    label: 'Backend Error',
+    label: 'Request Failed',
     message:
       context === 'save'
-        ? 'Could not save the draft recommendation to the database.'
-        : 'Unexpected error while requesting a recommendation.',
+        ? 'Could not save this book to your shelf right now. Please try again.'
+        : 'Something went wrong while looking for a recommendation. Please try again.',
+    code: context === 'save' ? 'SHELF_SAVE_ERROR' : 'CLIENT_UNEXPECTED_ERROR',
   };
 }
 
@@ -177,7 +203,7 @@ export function LookForRecommendation() {
         setRecommendation(result);
         setFeedback({
           tone: 'success',
-          label: 'Success',
+          label: 'Draft Ready',
           message: result.usedFallback
             ? 'Recommendation generated with safe fallback normalization. Review the draft below before saving to your shelf.'
             : 'Verified book recommendation ready as a draft. Click "Confirm & Add to My Shelf" to save it.',
@@ -219,7 +245,7 @@ export function LookForRecommendation() {
       setSavedEntryId(created.id);
       setFeedback({
         tone: 'success',
-        label: 'Saved to Database',
+        label: 'Saved',
         message: `"${created.title}" has been added to your bookshelf.`,
       });
     } catch (err) {
@@ -253,7 +279,7 @@ export function LookForRecommendation() {
           </h2>
           <p className="mt-1 text-xs text-vaca-muted">
             Uses your reading shelf (or the chosen genre if your shelf is empty) to suggest a
-            Google Books–verified title as a draft.
+            catalog-verified title as a draft.
           </p>
         </div>
       </div>
@@ -360,7 +386,12 @@ export function LookForRecommendation() {
           >
             {feedback.label}
           </span>
-          <span>{feedback.message}</span>
+          <span className="flex-1">{feedback.message}</span>
+          {feedback.code ? (
+            <span className="rounded border border-vaca-border/70 bg-vaca-bg/60 px-2 py-0.5 font-mono text-[10px] text-vaca-muted">
+              Ref: {feedback.code}
+            </span>
+          ) : null}
         </div>
       ) : null}
 
@@ -377,7 +408,7 @@ export function LookForRecommendation() {
             <div className="h-4 w-1/2 animate-pulse rounded bg-vaca-elevated" />
             <div className="h-12 w-full animate-pulse rounded bg-vaca-elevated" />
             <p className="text-xs text-vaca-muted">
-              Asking AI for a suggestion and verifying ISBN / title on Google Books...
+              Generating recommendation and verifying book details...
             </p>
           </div>
         </div>

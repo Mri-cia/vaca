@@ -135,12 +135,19 @@ export type ApiErrorSource = 'ai' | 'database' | 'backend';
 export class ApiError extends Error {
   readonly status: number;
   readonly source?: ApiErrorSource;
+  readonly code?: string;
 
-  constructor(status: number, message: string, source?: ApiErrorSource) {
+  constructor(
+    status: number,
+    message: string,
+    source?: ApiErrorSource,
+    code?: string,
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.source = source;
+    this.code = code;
   }
 }
 
@@ -170,6 +177,16 @@ function extractErrorSource(payload: unknown): ApiErrorSource | undefined {
     const source = (payload as { source?: unknown }).source;
     if (source === 'ai' || source === 'database' || source === 'backend') {
       return source;
+    }
+  }
+  return undefined;
+}
+
+function extractErrorCode(payload: unknown): string | undefined {
+  if (payload && typeof payload === 'object' && 'code' in payload) {
+    const code = (payload as { code?: unknown }).code;
+    if (typeof code === 'string' && code.trim().length > 0) {
+      return code.trim();
     }
   }
   return undefined;
@@ -237,8 +254,9 @@ export async function apiFetch<T>(
     }
     throw new ApiError(
       0,
-      'Unable to reach the Vaca API server. Ensure the backend is running.',
+      'Unable to reach the Vaca service right now. Please check your connection and try again.',
       'backend',
+      'API_UNREACHABLE',
     );
   }
 
@@ -255,10 +273,11 @@ export async function apiFetch<T>(
   if (!response.ok) {
     const message = extractErrorMessage(parsedBody, response.status);
     const source = extractErrorSource(parsedBody);
+    const code = extractErrorCode(parsedBody);
     if (response.status === 401 && requiresAuth) {
       authHandlers.onUnauthorized();
     }
-    throw new ApiError(response.status, message, source);
+    throw new ApiError(response.status, message, source, code);
   }
 
   return parsedBody as T;

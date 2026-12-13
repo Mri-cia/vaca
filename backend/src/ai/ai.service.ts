@@ -61,12 +61,14 @@ export class AiService {
   ): Promise<AiRecommendationResponse> {
     const apiKey = this.configService.get<string>('GROQ_API_KEY')?.trim();
     if (!apiKey) {
+      this.logger.error('AI recommendation blocked: missing GROQ_API_KEY');
       throw new ServiceUnavailableException({
         statusCode: 503,
         error: 'Service Unavailable',
         source: 'ai',
+        code: 'AI_CONFIG_ERROR',
         message:
-          'AI recommendation service is not configured. Missing GROQ_API_KEY on server.',
+          'Recommendations are temporarily unavailable due to a service configuration issue.',
       });
     }
 
@@ -97,12 +99,17 @@ export class AiService {
             status: true,
           },
         });
-      } catch {
+      } catch (error) {
+        this.logger.error(
+          `Failed to query user shelf for AI recommendation: ${error instanceof Error ? error.message : 'unknown error'}`,
+        );
         throw new ServiceUnavailableException({
           statusCode: 503,
           error: 'Service Unavailable',
           source: 'database',
-          message: 'Database error: unable to load your bookshelf.',
+          code: 'SHELF_READ_ERROR',
+          message:
+            'Could not load your reading shelf data right now. Please try again shortly.',
         });
       }
     }
@@ -162,12 +169,16 @@ export class AiService {
       }
     }
 
+    this.logger.warn(
+      `No verified catalog match found after ${MAX_AI_ATTEMPTS} AI attempts (genre=${genre})`,
+    );
     throw new NotFoundException({
       statusCode: 404,
       error: 'Not Found',
       source: 'backend',
+      code: 'CATALOG_NO_MATCH',
       message:
-        'Unable to match the AI recommendation with Google Books after multiple attempts. Please try again.',
+        'Could not verify a matching book edition this time. Please try again.',
     });
   }
 
@@ -201,41 +212,58 @@ export class AiService {
         }),
         signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       });
-    } catch {
+    } catch (error) {
+      this.logger.error(
+        `Groq API request failed (network/timeout): ${error instanceof Error ? error.message : 'unknown error'}`,
+      );
       throw new BadGatewayException({
         statusCode: 502,
         error: 'Bad Gateway',
         source: 'ai',
-        message: 'Unable to reach Groq AI provider. Please try again shortly.',
+        code: 'AI_UPSTREAM_ERROR',
+        message:
+          'Recommendation service is temporarily unreachable. Please try again shortly.',
       });
     }
 
     if (!response.ok) {
       if (response.status === 401 || response.status === 403) {
+        this.logger.error(
+          `Groq API authentication error (status=${response.status}, model=${params.model})`,
+        );
         throw new ServiceUnavailableException({
           statusCode: 503,
           error: 'Service Unavailable',
           source: 'ai',
+          code: 'AI_AUTH_ERROR',
           message:
-            'AI provider authentication failed. Please verify GROQ_API_KEY on the server.',
+            'Recommendation service could not be authorized right now. Please try again later.',
         });
       }
       if (response.status === 429) {
+        this.logger.warn(
+          `Groq API rate limit reached (status=429, model=${params.model})`,
+        );
         throw new ServiceUnavailableException({
           statusCode: 503,
           error: 'Service Unavailable',
           source: 'ai',
+          code: 'AI_RATE_LIMIT',
           message:
-            'AI provider rate limit reached. Please wait a moment and try again.',
+            'Recommendation service is currently busy. Please wait a moment and try again.',
         });
       }
       if (response.status >= 500) {
+        this.logger.error(
+          `Groq API upstream error (status=${response.status}, model=${params.model})`,
+        );
         throw new BadGatewayException({
           statusCode: 502,
           error: 'Bad Gateway',
           source: 'ai',
+          code: 'AI_UPSTREAM_ERROR',
           message:
-            'Groq AI provider is temporarily unavailable. Please try again.',
+            'Recommendation service is temporarily unreachable. Please try again shortly.',
         });
       }
       const providerDetail = await this.extractSafeProviderError(
@@ -249,9 +277,9 @@ export class AiService {
         statusCode: 502,
         error: 'Bad Gateway',
         source: 'ai',
-        message: providerDetail
-          ? `Groq AI provider rejected the request (${response.status}): ${providerDetail}`
-          : `Groq AI provider rejected the recommendation request (${response.status}).`,
+        code: 'AI_RESPONSE_ERROR',
+        message:
+          'Recommendation service returned an unusable response. Please try again.',
       });
     }
 
@@ -259,11 +287,14 @@ export class AiService {
     try {
       payload = (await response.json()) as GroqChatCompletionResponse;
     } catch {
+      this.logger.error('Groq API returned invalid JSON payload');
       throw new BadGatewayException({
         statusCode: 502,
         error: 'Bad Gateway',
         source: 'ai',
-        message: 'Received an invalid JSON response from Groq AI provider.',
+        code: 'AI_RESPONSE_ERROR',
+        message:
+          'Recommendation service returned an unusable response. Please try again.',
       });
     }
 
@@ -346,42 +377,56 @@ export class AiService {
     candidate: NormalizedAiCandidate,
     shelfGoogleIds: Set<string>,
   ): Promise<BookItem | null> {
-    if (candidate.isbn) {
-      const isbnSearch = await this.booksService.searchBooks({
-        q: `isbn:${candidate.isbn}`,
+    try {
+      if (candidate.isbn) {
+        const isbnSearch = await this.booksService.searchBooks({
+          q: `isbn:${candidate.isbn}`,
+          maxResults: 5,
+        });
+
+        const isbnMatch = this.pickBestMatch(
+          isbnSearch.items,
+          candidate,
+          shelfGoogleIds,
+        );
+        if (isbnMatch) {
+          return isbnMatch;
+        }
+      }
+
+      const titleSearch = await this.booksService.searchBooks({
+        q: `intitle:${candidate.title}`,
         maxResults: 5,
       });
 
-      const isbnMatch = this.pickBestMatch(
-        isbnSearch.items,
+      const titleMatch = this.pickBestMatch(
+        titleSearch.items,
         candidate,
         shelfGoogleIds,
       );
-      if (isbnMatch) {
-        return isbnMatch;
+      if (titleMatch) {
+        return titleMatch;
       }
+
+      const broadSearch = await this.booksService.searchBooks({
+        q: candidate.title,
+        maxResults: 5,
+      });
+
+      return this.pickBestMatch(broadSearch.items, candidate, shelfGoogleIds);
+    } catch (error) {
+      this.logger.error(
+        `Catalog verification lookup failed: ${error instanceof Error ? error.message : 'unknown error'}`,
+      );
+      throw new BadGatewayException({
+        statusCode: 502,
+        error: 'Bad Gateway',
+        source: 'backend',
+        code: 'CATALOG_UPSTREAM_ERROR',
+        message:
+          'Book catalog verification is temporarily unavailable. Please try again shortly.',
+      });
     }
-
-    const titleSearch = await this.booksService.searchBooks({
-      q: `intitle:${candidate.title}`,
-      maxResults: 5,
-    });
-
-    const titleMatch = this.pickBestMatch(
-      titleSearch.items,
-      candidate,
-      shelfGoogleIds,
-    );
-    if (titleMatch) {
-      return titleMatch;
-    }
-
-    const broadSearch = await this.booksService.searchBooks({
-      q: candidate.title,
-      maxResults: 5,
-    });
-
-    return this.pickBestMatch(broadSearch.items, candidate, shelfGoogleIds);
   }
 
   private pickBestMatch(
