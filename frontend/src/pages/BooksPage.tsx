@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BookCoverCard } from '../components/BookCoverCard';
+import { LookForRecommendation } from '../components/LookForRecommendation';
 import {
   ApiError,
   searchBooksApi,
@@ -265,6 +266,8 @@ export function BooksPage() {
           </form>
         </div>
       </div>
+
+      <LookForRecommendation />
 
       {error ? (
         <div

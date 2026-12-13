@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AiModule } from './ai/ai.module';
 import { AuthModule } from './auth/auth.module';
 import { BooksModule } from './books/books.module';
 import { HealthModule } from './health/health.module';
@@ -24,6 +25,7 @@ import { ShelfModule } from './shelf/shelf.module';
     AuthModule,
     BooksModule,
     ShelfModule,
+    AiModule,
   ],
   providers: [
     {

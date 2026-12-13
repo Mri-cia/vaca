@@ -101,13 +101,46 @@ export interface DeleteBookEntryResponse {
   id: string;
 }
 
+export type RecommendGenre =
+  | 'random'
+  | 'fiction'
+  | 'science'
+  | 'history'
+  | 'philosophy'
+  | 'computers'
+  | 'fantasy'
+  | 'biography';
+
+export interface RecommendBookInput {
+  genre?: RecommendGenre;
+  note?: string;
+  excludeShelf?: boolean;
+}
+
+export interface AiRecommendationResponse {
+  book: BookItem;
+  reason: string;
+  basis: 'shelf' | 'genre';
+  genre: RecommendGenre;
+  attempts: number;
+  usedFallback: boolean;
+  normalizedCandidate: {
+    title: string;
+    isbn: string | null;
+  };
+}
+
+export type ApiErrorSource = 'ai' | 'database' | 'backend';
+
 export class ApiError extends Error {
   readonly status: number;
+  readonly source?: ApiErrorSource;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, source?: ApiErrorSource) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
+    this.source = source;
   }
 }
 
@@ -130,6 +163,16 @@ interface ApiRequestOptions {
   body?: unknown;
   requiresAuth?: boolean;
   signal?: AbortSignal;
+}
+
+function extractErrorSource(payload: unknown): ApiErrorSource | undefined {
+  if (payload && typeof payload === 'object' && 'source' in payload) {
+    const source = (payload as { source?: unknown }).source;
+    if (source === 'ai' || source === 'database' || source === 'backend') {
+      return source;
+    }
+  }
+  return undefined;
 }
 
 function extractErrorMessage(payload: unknown, status: number): string {
@@ -195,6 +238,7 @@ export async function apiFetch<T>(
     throw new ApiError(
       0,
       'Unable to reach the Vaca API server. Ensure the backend is running.',
+      'backend',
     );
   }
 
@@ -210,10 +254,11 @@ export async function apiFetch<T>(
 
   if (!response.ok) {
     const message = extractErrorMessage(parsedBody, response.status);
+    const source = extractErrorSource(parsedBody);
     if (response.status === 401 && requiresAuth) {
       authHandlers.onUnauthorized();
     }
-    throw new ApiError(response.status, message);
+    throw new ApiError(response.status, message, source);
   }
 
   return parsedBody as T;
@@ -370,5 +415,32 @@ export function deleteShelfEntryApi(id: string): Promise<DeleteBookEntryResponse
   return apiFetch<DeleteBookEntryResponse>(`/shelf/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     requiresAuth: true,
+  });
+}
+
+export function recommendBookApi(
+  input: RecommendBookInput = {},
+  signal?: AbortSignal,
+): Promise<AiRecommendationResponse> {
+  const payload: Record<string, unknown> = {};
+
+  if (input.genre) {
+    payload.genre = input.genre;
+  }
+
+  const trimmedNote = input.note?.trim();
+  if (trimmedNote && trimmedNote.length > 0) {
+    payload.note = trimmedNote.slice(0, 300);
+  }
+
+  if (typeof input.excludeShelf === 'boolean') {
+    payload.excludeShelf = input.excludeShelf;
+  }
+
+  return apiFetch<AiRecommendationResponse>('/ai/recommend', {
+    method: 'POST',
+    body: payload,
+    requiresAuth: true,
+    signal,
   });
 }

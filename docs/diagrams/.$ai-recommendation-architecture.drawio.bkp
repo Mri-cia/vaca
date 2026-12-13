@@ -1,0 +1,140 @@
+<mxfile host="Electron" agent="Antigravity">
+  <diagram id="vaca-ai-arch-id" name="Arsitektur Rekomendasi Buku AI">
+    <mxGraphModel dx="538" dy="390" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1560" pageHeight="950" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#CBD5E1;fontFamily=Helvetica;align=center;verticalAlign=middle;" value="&lt;b&gt;&lt;font style=&quot;font-size: 18px;&quot;&gt;Vaca — Arsitektur Fitur Rekomendasi Buku Berbasis AI (Pekan 13)&lt;/font&gt;&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#475569&quot; style=&quot;font-size: 12px;&quot;&gt;Alur: Frontend (Katalog) → Backend (POST /api/ai/recommend) → Groq AI → normalizeAiRecommendation() → Google Books API (retry maks 3x) → Frontend (Human-in-the-Loop)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="62" width="1490" x="30" y="18" as="geometry" />
+        </mxCell>
+        <mxCell id="zone_fe" parent="1" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#EFF6FF;strokeColor=#3B82F6;strokeWidth=2;fontFamily=Helvetica;fontSize=13;fontColor=#1E3A8A;spacingTop=8;" value="&lt;b&gt;Frontend&amp;nbsp;&lt;/b&gt;" vertex="1">
+          <mxGeometry height="765" width="340" x="30" y="98" as="geometry" />
+        </mxCell>
+        <mxCell id="fe_ui" parent="zone_fe" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;fontFamily=Helvetica;align=left;spacingLeft=10;spacingRight=8;" value="&lt;b&gt;Panel Rekomendasi&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 11px;&quot;&gt;• Input Preferensi / Mood [opsional] (maks 300 karakter)&lt;br&gt;• Pilih Genre: random | fiction | science | history |&lt;br&gt;&amp;nbsp;&amp;nbsp;philosophy | computers | fantasy | biography&lt;br&gt;• Checkbox &quot;Exclude my shelf&quot; (excludeShelf)&lt;br&gt;• Klik &quot;Look for me&quot;&amp;nbsp;&lt;/font&gt;" vertex="1">
+          <mxGeometry height="125" width="304" x="18" y="48" as="geometry" />
+        </mxCell>
+        <mxCell id="fe_draft" parent="zone_fe" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#2563EB;strokeWidth=1.5;fontFamily=Helvetica;align=left;spacingLeft=10;spacingRight=8;" value="&lt;b&gt;Kartu Draf Rekomendasi &amp;amp; Status Feedback&lt;/b&gt;&lt;br&gt;&lt;font color=&quot;#1D4ED8&quot; style=&quot;font-size: 11px;&quot;&gt;&lt;i&gt;(Human-in-the-Loop — Belum Tersimpan di DB)&lt;/i&gt;&lt;/font&gt;&lt;br&gt;&lt;font style=&quot;font-size: 11px;&quot;&gt;• Sampul, judul, penulis, tahun, halaman, ISBN, kategori&lt;br&gt;• Alasan AI + sinopsis ringkas (~20 kata)&lt;br&gt;• Badge basis (Rak/Genre), percobaan, &amp;amp; Fallback&lt;br&gt;• Banner status: Sukses / AI API / Database / Backend&lt;/font&gt;" vertex="1">
+          <mxGeometry height="138" width="304" x="18" y="458" as="geometry" />
+        </mxCell>
+        <mxCell id="fe_confirm" parent="zone_fe" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#1D4ED8;strokeWidth=1.5;fontFamily=Helvetica;align=left;spacingLeft=10;spacingRight=8;" value="&lt;b&gt;Konfirmasi Eksplisit Pengguna&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 11px;&quot;&gt;• Pilih status baca (Want to Read / Reading / Finished)&lt;br&gt;• Klik &lt;b&gt;&quot;Confirm &amp;amp; Add to My Shelf&quot;&lt;/b&gt; untuk menyimpan&lt;br&gt;• Atau klik &quot;Dismiss&quot; untuk membatalkan draf&lt;/font&gt;" vertex="1">
+          <mxGeometry height="100" width="304" x="18" y="632" as="geometry" />
+        </mxCell>
+        <mxCell id="tb1_line" edge="1" parent="1" style="endArrow=none;dashed=1;dashPattern=8 6;strokeColor=#DC2626;strokeWidth=2.5;html=1;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="415" y="98" as="sourcePoint" />
+            <mxPoint x="415" y="863" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tb1_label" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#DC2626;strokeWidth=1.5;fontFamily=Helvetica;fontSize=10;fontColor=#991B1B;align=center;" value="&lt;b&gt;TRUST BOUNDARY 1&lt;/b&gt;&lt;br&gt;Klien ↔ Backend&lt;br&gt;(JWT + Validasi DTO)" vertex="1">
+          <mxGeometry height="48" width="146" x="342" y="872" as="geometry" />
+        </mxCell>
+        <mxCell id="zone_be" parent="1" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#ECFDF5;strokeColor=#10B981;strokeWidth=2;fontFamily=Helvetica;fontSize=13;fontColor=#065F46;spacingTop=8;" value="&lt;b&gt;Backend (Server NestJS)&amp;nbsp;&lt;/b&gt;" vertex="1">
+          <mxGeometry height="765" width="585" x="460" y="98" as="geometry" />
+        </mxCell>
+        <mxCell id="be_endpoint" parent="zone_be" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;strokeWidth=1.5;fontFamily=Helvetica;align=left;spacingLeft=10;spacingRight=8;" value="&lt;b&gt;POST /api/ai/recommend&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 11px;&quot;&gt;• JwtAuthGuard (Bearer JWT)&lt;br&gt;• Global ThrottlerGuard (rate limit)&lt;br&gt;• ValidationPipe (RecommendBookDto:&lt;br&gt;&amp;nbsp;&amp;nbsp;genre?, note?, excludeShelf?)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="115" width="260" x="18" y="48" as="geometry" />
+        </mxCell>
+        <mxCell id="be_env" parent="zone_be" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF3C7;strokeColor=#D97706;strokeWidth=1.5;fontFamily=Helvetica;align=center;spacingLeft=10;spacingRight=8;" value="&lt;b&gt;SECRET&lt;/b&gt;" vertex="1">
+          <mxGeometry height="115" width="262" x="305" y="48" as="geometry" />
+        </mxCell>
+        <mxCell id="be_shelf" parent="zone_be" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;strokeWidth=1.5;fontFamily=Helvetica;align=left;spacingLeft=10;spacingRight=8;" value="&lt;b&gt;Cek Rak Buku (PrismaService)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 11px;&quot;&gt;• Jika excludeShelf=true → lewati DB&lt;br&gt;• Rak terisi → pakai rak + genre (maks 30)&lt;br&gt;• Rak kosong → pakai genre/random saja&lt;br&gt;• Error DB → 503 (source: &#39;database&#39;)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="118" width="260" x="18" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="be_prompt" parent="zone_be" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;strokeWidth=1.5;fontFamily=Helvetica;align=left;spacingLeft=10;spacingRight=8;" value="&lt;b&gt;Penyusun Prompt (AiService)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 11px;&quot;&gt;• System + User prompt terstruktur&lt;br&gt;• Bungkus note di &amp;lt;user_note&amp;gt;&amp;nbsp;&lt;br&gt;• Kecualikan buku di rak &amp;amp; kandidat gagal&lt;br&gt;• Minta JSON: { title, isbn, reason }&lt;/font&gt;" vertex="1">
+          <mxGeometry height="118" width="262" x="305" y="200" as="geometry" />
+        </mxCell>
+        <mxCell id="be_normalize" parent="zone_be" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF2FF;strokeColor=#4F46E5;strokeWidth=1.5;fontFamily=Helvetica;align=left;spacingLeft=10;spacingRight=8;" value="&lt;b&gt;normalizeAiRecommendation()&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 11px;&quot;&gt;• Parse JSON aman dari teks mentah LLM&lt;br&gt;• Validasi title, ISBN-10/13, &amp;amp; reason&lt;br&gt;• Blokir pola injeksi / output mentah&lt;br&gt;• Fallback deterministik per genre&lt;/font&gt;" vertex="1">
+          <mxGeometry height="112" width="262" x="305" y="346" as="geometry" />
+        </mxCell>
+        <mxCell id="be_match" parent="zone_be" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFBEB;strokeColor=#D97706;strokeWidth=1.5;fontFamily=Helvetica;align=left;spacingLeft=10;spacingRight=8;" value="&lt;b&gt;Pencocokan Google Books&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 11px;&quot;&gt;• Via BooksService.searchBooks():&lt;br&gt;&amp;nbsp;&amp;nbsp;isbn: → intitle: → pencarian judul&lt;br&gt;• Cocok → kembalikan draf BookItem&lt;br&gt;• Gagal &amp;amp; percobaan &amp;lt; 3 → ulangi AI&lt;/font&gt;" vertex="1">
+          <mxGeometry height="110" width="262" x="305" y="486" as="geometry" />
+        </mxCell>
+        <mxCell id="be_shelf_save" parent="zone_be" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#059669;strokeWidth=1.5;fontFamily=Helvetica;align=left;spacingLeft=10;spacingRight=8;" value="&lt;b&gt;POST /api/shelf (Endpoint Eksisting)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 11px;&quot;&gt;• JwtAuthGuard + CreateBookEntryDto&lt;br&gt;• Menyimpan BookEntry hanya setelah&lt;br&gt;&amp;nbsp;&amp;nbsp;konfirmasi eksplisit pengguna&lt;/font&gt;" vertex="1">
+          <mxGeometry height="100" width="260" x="18" y="632" as="geometry" />
+        </mxCell>
+        <mxCell id="be_db" parent="zone_be" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#F1F5F9;strokeColor=#475569;strokeWidth=1.5;fontFamily=Helvetica;" value="&lt;b&gt;PostgreSQL&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 11px;&quot;&gt;(Prisma ORM)&lt;br&gt;users, book_entries&lt;/font&gt;" vertex="1">
+          <mxGeometry height="102" width="165" x="355" y="630" as="geometry" />
+        </mxCell>
+        <mxCell id="tb2_line" edge="1" parent="1" style="endArrow=none;dashed=1;dashPattern=8 6;strokeColor=#DC2626;strokeWidth=2.5;html=1;" value="">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="1090" y="98" as="sourcePoint" />
+            <mxPoint x="1090" y="863" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="tb2_label" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEF2F2;strokeColor=#DC2626;strokeWidth=1.5;fontFamily=Helvetica;fontSize=10;fontColor=#991B1B;align=center;" value="&lt;b&gt;TRUST BOUNDARY 2&lt;/b&gt;&lt;br&gt;Backend ↔ API Eksternal&lt;br&gt;(Output LLM Tidak Tepercaya)" vertex="1">
+          <mxGeometry height="48" width="160" x="1010" y="872" as="geometry" />
+        </mxCell>
+        <mxCell id="zone_ext" parent="1" style="rounded=1;whiteSpace=wrap;html=1;verticalAlign=top;align=center;fillColor=#FFF7ED;strokeColor=#EA580C;strokeWidth=2;fontFamily=Helvetica;fontSize=13;fontColor=#9A3412;spacingTop=8;" value="&lt;b&gt;API Pihak Ketiga Eksternal&lt;/b&gt;" vertex="1">
+          <mxGeometry height="765" width="385" x="1135" y="98" as="geometry" />
+        </mxCell>
+        <mxCell id="ext_groq" parent="zone_ext" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#EA580C;strokeWidth=1.5;fontFamily=Helvetica;align=left;spacingLeft=10;spacingRight=8;" value="&lt;b&gt;Groq AI API (Provider LLM)&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 11px;&quot;&gt;POST /openai/v1/chat/completions&lt;br&gt;• Auth: Bearer GROQ_API_KEY (timeout 15 dtk)&lt;br&gt;• Model default: llama-3.3-70b-versatile&lt;br&gt;• max_completion_tokens: 512&lt;br&gt;• Menghasilkan kandidat { title, isbn, reason }&lt;/font&gt;" vertex="1">
+          <mxGeometry height="128" width="340" x="22" y="192" as="geometry" />
+        </mxCell>
+        <mxCell id="ext_gbooks" parent="zone_ext" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#EA580C;strokeWidth=1.5;fontFamily=Helvetica;align=left;spacingLeft=10;spacingRight=8;" value="&lt;b&gt;Google Books API&lt;/b&gt;&lt;br&gt;&lt;font style=&quot;font-size: 11px;&quot;&gt;GET /books/v1/volumes?q=...&lt;br&gt;• Memverifikasi ISBN / judul hasil normalisasi&lt;br&gt;• Mengembalikan metadata buku terverifikasi&lt;br&gt;&amp;nbsp;&amp;nbsp;(googleBookId, judul, penulis, sampul, ISBN, sinopsis)&lt;/font&gt;" vertex="1">
+          <mxGeometry height="118" width="340" x="22" y="482" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="fe_ui" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#1E40AF;strokeWidth=2;fontFamily=Helvetica;fontSize=10;fontColor=#1E3A8A;labelBackgroundColor=#FFFFFF;" target="be_endpoint" value="1. POST /api/ai/recommend&#xa;(JWT, genre, note?, excludeShelf?)">
+          <mxGeometry relative="1" x="-0.0382" y="-32" as="geometry">
+            <mxPoint x="-27" y="32" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="be_endpoint" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#047857;strokeWidth=2;fontFamily=Helvetica;fontSize=10;fontColor=#065F46;labelBackgroundColor=#ECFDF5;" target="be_shelf" value="2. Cek rak buku">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_env" edge="1" parent="1" source="be_env" style="edgeStyle=orthogonalEdgeStyle;rounded=1;dashed=1;html=1;strokeColor=#B45309;strokeWidth=1.5;fontFamily=Helvetica;fontSize=10;fontColor=#92400E;labelBackgroundColor=#ECFDF5;" target="be_prompt" value="GROQ_API_KEY">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="be_shelf" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#047857;strokeWidth=2;fontFamily=Helvetica;fontSize=10;fontColor=#065F46;labelBackgroundColor=#ECFDF5;" target="be_prompt" value="3. Konteks">
+          <mxGeometry relative="1" x="-0.1111" y="-13" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="be_prompt" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#C2410C;strokeWidth=2;fontFamily=Helvetica;fontSize=10;fontColor=#9A3412;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.35;exitDx=0;exitDy=0;entryX=0;entryY=0.35;entryDx=0;entryDy=0;" target="ext_groq" value="4. Prompt + Bearer Key">
+          <mxGeometry relative="1" x="0.0335" y="15" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e5" edge="1" parent="1" source="ext_groq" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#4338CA;strokeWidth=2;fontFamily=Helvetica;fontSize=10;fontColor=#3730A3;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.82;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" target="be_normalize" value="5. Respons mentah AI">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1112" y="395" />
+              <mxPoint x="1112" y="500" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e6" edge="1" parent="1" source="be_normalize" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#4338CA;strokeWidth=2;fontFamily=Helvetica;fontSize=10;fontColor=#3730A3;labelBackgroundColor=#ECFDF5;" target="be_match" value="6. Judul &amp; ISBN ternormalisasi">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7a" edge="1" parent="1" source="be_match" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B45309;strokeWidth=2;fontFamily=Helvetica;fontSize=10;fontColor=#92400E;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.3;exitDx=0;exitDy=0;entryX=0;entryY=0.3;entryDx=0;entryDy=0;" target="ext_gbooks" value="7a. Cari ISBN / Judul">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7b" edge="1" parent="1" source="ext_gbooks" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#B45309;strokeWidth=2;fontFamily=Helvetica;fontSize=10;fontColor=#92400E;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.75;exitDx=0;exitDy=0;entryX=1;entryY=0.75;entryDx=0;entryDy=0;" target="be_match" value="7b. BookItem / Kosong">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_retry" edge="1" parent="1" source="be_match" style="edgeStyle=orthogonalEdgeStyle;rounded=1;dashed=1;html=1;strokeColor=#DC2626;strokeWidth=2;fontFamily=Helvetica;fontSize=10;fontColor=#991B1B;labelBackgroundColor=#ECFDF5;exitX=0;exitY=0.22;exitDx=0;exitDy=0;entryX=0.22;entryY=1;entryDx=0;entryDy=0;" target="be_prompt" value="Tidak ditemukan&#xa;(ulangi AI, maks 3x)">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="665" y="608" />
+              <mxPoint x="665" y="432" />
+              <mxPoint x="823" y="432" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e8" edge="1" parent="1" source="be_match" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#1E40AF;strokeWidth=2;fontFamily=Helvetica;fontSize=10;fontColor=#1E3A8A;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.65;exitDx=0;exitDy=0;entryX=1;entryY=0.72;entryDx=0;entryDy=0;" target="fe_draft" value="8. Draf Terverifikasi&#xa;{ book, reason, basis,&#xa;attempts, usedFallback }">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" edge="1" parent="1" source="fe_draft" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#1D4ED8;strokeWidth=2;fontFamily=Helvetica;fontSize=10;fontColor=#1E3A8A;labelBackgroundColor=#EFF6FF;" target="fe_confirm" value="Pengguna meninjau draf">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" edge="1" parent="1" source="fe_confirm" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#047857;strokeWidth=2;fontFamily=Helvetica;fontSize=10;fontColor=#065F46;labelBackgroundColor=#FFFFFF;" target="be_shelf_save" value="9. POST /api/shelf&#xa;(Simpan terkonfirmasi)">
+          <mxGeometry relative="1" x="0.0794" y="-30" as="geometry">
+            <mxPoint as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e11" edge="1" parent="1" source="be_shelf_save" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeColor=#475569;strokeWidth=2;fontFamily=Helvetica;fontSize=10;fontColor=#334155;labelBackgroundColor=#ECFDF5;" target="be_db" value="10. INSERT">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
