@@ -1,4 +1,4 @@
-const rawBaseUrl = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
+const rawBaseUrl = (import.meta.env.BASE_URL as string | undefined)?.trim();
 
 export const API_BASE_URL = (
   rawBaseUrl && rawBaseUrl.length > 0 ? rawBaseUrl : 'http://localhost:3000/api'
