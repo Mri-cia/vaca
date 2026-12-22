@@ -1,8 +1,5 @@
-const rawBaseUrl = (import.meta.env.BASE_URL as string | undefined)?.trim();
 
-export const API_BASE_URL = (
-  rawBaseUrl && rawBaseUrl.length > 0 ? rawBaseUrl : 'http://localhost:3000/api'
-).replace(/\/+$/, '');
+export const API_BASE_URL = '/api'; 
 
 export interface AuthUser {
   id: string;
